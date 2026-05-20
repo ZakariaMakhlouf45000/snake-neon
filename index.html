@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake Neon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-display: 'Orbitron', monospace;
+      --font-body: 'Rajdhani', sans-serif;
+      --color-bg: #050508;
+      --color-surface: rgba(255,255,255,0.04);
+      --color-border: rgba(0,255,200,0.15);
+      --color-text: #e0f0ff;
+      --color-text-muted: #7a9cb8;
+      --color-primary: #00ffcc;
+      --color-primary-glow: rgba(0,255,200,0.4);
+      --color-snake-head: #00ffcc;
+      --color-snake-body: #00cc99;
+      --color-food: #ff3366;
+      --color-food-glow: rgba(255,51,102,0.6);
+      --color-grid: rgba(0,255,200,0.04);
+      --color-danger: #ff3366;
+      --color-score: #ffe066;
+      --space-2: 8px; --space-3: 12px; --space-4: 16px;
+      --space-6: 24px; --space-8: 32px;
+      --radius-md: 8px; --radius-lg: 16px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-body);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      background: radial-gradient(ellipse at 50% 0%, rgba(0,255,200,0.06) 0%, transparent 60%), #050508;
+    }
+
+    #header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(500px, 94vw);
+      margin-bottom: var(--space-4);
+      padding: 0 var(--space-2);
+    }
+
+    .logo { display: flex; align-items: center; gap: var(--space-2); }
+    .logo svg { filter: drop-shadow(0 0 6px var(--color-primary)); }
+    .logo-text {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: var(--color-primary);
+      text-shadow: 0 0 20px var(--color-primary-glow), 0 0 40px rgba(0,255,200,0.2);
+    }
+
+    #score-display { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    #score-label { font-family: var(--font-body); font-size: 11px; font-weight: 600; letter-spacing: 2px; color: var(--color-text-muted); text-transform: uppercase; }
+    #score-value {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--color-score);
+      text-shadow: 0 0 12px rgba(255,224,102,0.5);
+      font-variant-numeric: tabular-nums lining-nums;
+      transition: transform 0.1s ease;
+    }
+    #score-value.bump { transform: scale(1.3); }
+
+    #game-wrapper {
+      position: relative;
+      width: min(500px, 94vw);
+      aspect-ratio: 1 / 1;
+    }
+
+    #game-canvas {
+      display: block; width: 100%; height: 100%;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-border);
+      box-shadow: 0 0 40px rgba(0,255,200,0.08), 0 0 80px rgba(0,255,200,0.04), inset 0 0 60px rgba(0,0,0,0.5);
+    }
+
+    .overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: var(--space-6);
+      border-radius: var(--radius-lg);
+      background: rgba(5,5,8,0.88);
+      backdrop-filter: blur(12px);
+      transition: opacity 0.3s ease;
+    }
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .overlay-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      font-weight: 900; letter-spacing: 6px;
+      text-align: center; line-height: 1.1;
+    }
+    .overlay-title.green {
+      color: var(--color-primary);
+      text-shadow: 0 0 30px var(--color-primary-glow), 0 0 60px rgba(0,255,200,0.15);
+    }
+    .overlay-title.red {
+      color: var(--color-danger);
+      text-shadow: 0 0 30px rgba(255,51,102,0.5);
+    }
+
+    .overlay-sub { font-family: var(--font-body); font-size: 15px; color: var(--color-text-muted); letter-spacing: 1px; text-align: center; }
+    .game-over-score { font-family: var(--font-display); font-size: 16px; color: var(--color-score); letter-spacing: 3px; }
+
+    .btn-play {
+      font-family: var(--font-display); font-size: 14px; font-weight: 700;
+      letter-spacing: 3px; padding: 14px 40px;
+      background: transparent; color: var(--color-primary);
+      border: 1.5px solid var(--color-primary); border-radius: 4px;
+      cursor: pointer; text-transform: uppercase;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+      box-shadow: 0 0 16px rgba(0,255,200,0.15), inset 0 0 16px rgba(0,255,200,0.05);
+    }
+    .btn-play:hover { background: rgba(0,255,200,0.08); box-shadow: 0 0 30px rgba(0,255,200,0.3), inset 0 0 20px rgba(0,255,200,0.08); }
+    .btn-play:active { transform: scale(0.96); }
+
+    #controls { display: flex; align-items: center; gap: var(--space-6); margin-top: var(--space-4); width: min(500px, 94vw); justify-content: center; }
+    .ctrl-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .ctrl-label { font-size: 11px; letter-spacing: 2px; color: var(--color-text-muted); text-transform: uppercase; }
+    .ctrl-keys { display: flex; gap: 4px; }
+    .key { font-family: var(--font-display); font-size: 10px; padding: 4px 8px; border: 1px solid rgba(0,255,200,0.2); border-radius: 4px; color: var(--color-primary); background: rgba(0,255,200,0.04); }
+
+    #best-score { font-family: var(--font-display); font-size: 11px; letter-spacing: 2px; color: var(--color-text-muted); margin-top: var(--space-2); }
+    #best-score span { color: var(--color-score); }
+
+    #speed-bar { width: min(500px, 94vw); display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+    #speed-label { font-size: 11px; letter-spacing: 2px; color: var(--color-text-muted); text-transform: uppercase; min-width: 48px; }
+    #speed-track { flex: 1; height: 3px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
+    #speed-fill { height: 100%; background: linear-gradient(to right, var(--color-primary), #00ffff); border-radius: 99px; transition: width 0.4s ease; box-shadow: 0 0 8px var(--color-primary-glow); width: 5%; }
+
+    #dpad { display: none; flex-direction: column; align-items: center; gap: 4px; margin-top: var(--space-4); }
+    .dpad-row { display: flex; gap: 4px; }
+    .dpad-btn { width: 52px; height: 52px; background: rgba(0,255,200,0.06); border: 1px solid rgba(0,255,200,0.2); border-radius: 8px; color: var(--color-primary); font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s; -webkit-tap-highlight-color: transparent; }
+    .dpad-btn:active { background: rgba(0,255,200,0.15); }
+
+    @media (max-width: 600px) { #dpad { display: flex; } #controls { display: none; } }
+    @media (hover: none) { #dpad { display: flex; } #controls { display: none; } }
+  </style>
+</head>
+<body>
+
+<div id="header">
+  <div class="logo">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-label="Snake Neon Logo">
+      <rect x="2" y="10" width="6" height="6" rx="1.5" fill="#00ffcc"/>
+      <rect x="8" y="10" width="6" height="6" rx="1.5" fill="#00cc99" opacity="0.85"/>
+      <rect x="14" y="10" width="6" height="6" rx="1.5" fill="#009977" opacity="0.65"/>
+      <rect x="20" y="10" width="6" height="6" rx="1.5" fill="#006655" opacity="0.45"/>
+      <rect x="2" y="4" width="6" height="6" rx="1.5" fill="#00ffcc" opacity="0.9"/>
+      <circle cx="4.5" cy="5.5" r="1.2" fill="#050508"/>
+    </svg>
+    <span class="logo-text">SNAKE</span>
+  </div>
+  <div id="score-display">
+    <div id="score-label">Score</div>
+    <div id="score-value">0</div>
+  </div>
+</div>
+
+<div id="game-wrapper">
+  <canvas id="game-canvas"></canvas>
+  <div id="start-overlay" class="overlay">
+    <div class="overlay-title green">SNAKE<br>NEON</div>
+    <div class="overlay-sub">Utilise les touches fléchées ou WASD<br>pour diriger le serpent</div>
+    <button class="btn-play" id="start-btn">&#9654; JOUER</button>
+  </div>
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="overlay-title red">GAME<br>OVER</div>
+    <div class="game-over-score" id="final-score">SCORE : 0</div>
+    <div class="overlay-sub" id="new-record" style="color:var(--color-score);display:none">&#127942; NOUVEAU RECORD !</div>
+    <button class="btn-play" id="restart-btn">&#x21BA; REJOUER</button>
+  </div>
+</div>
+
+<div id="speed-bar">
+  <div id="speed-label">VITESSE</div>
+  <div id="speed-track"><div id="speed-fill"></div></div>
+</div>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <div class="ctrl-label">Diriger</div>
+    <div class="ctrl-keys"><span class="key">&#8593;</span><span class="key">&#8595;</span><span class="key">&#8592;</span><span class="key">&#8594;</span></div>
+  </div>
+  <div class="ctrl-group"><div class="ctrl-label">ou</div></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">WASD</div>
+    <div class="ctrl-keys"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span></div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Pause</div>
+    <div class="ctrl-keys"><span class="key">P</span></div>
+  </div>
+</div>
+
+<div id="dpad">
+  <div class="dpad-row"><div class="dpad-btn" data-dir="UP">&#8593;</div></div>
+  <div class="dpad-row">
+    <div class="dpad-btn" data-dir="LEFT">&#8592;</div>
+    <div class="dpad-btn" data-dir="DOWN">&#8595;</div>
+    <div class="dpad-btn" data-dir="RIGHT">&#8594;</div>
+  </div>
+</div>
+
+<div id="best-score">MEILLEUR : <span id="best-value">0</span></div>
+
+<script>
+const GRID = 20;
+const BASE_INTERVAL = 150;
+const MIN_INTERVAL = 60;
+const SPEED_STEP = 6;
+const SPEED_DELTA = 8;
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score-value');
+const bestEl = document.getElementById('best-value');
+const speedFill = document.getElementById('speed-fill');
+const startOverlay = document.getElementById('start-overlay');
+const gameoverOverlay = document.getElementById('gameover-overlay');
+const finalScoreEl = document.getElementById('final-score');
+const newRecordEl = document.getElementById('new-record');
+
+let audioCtx = null;
+function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+function playEat() {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(440, audioCtx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.08);
+  g.gain.setValueAtTime(0.25, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+  o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.12);
+}
+function playDeath() {
+  if (!audioCtx) return;
+  for (let i = 0; i < 3; i++) setTimeout(() => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(200 - i*40, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.15);
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.15);
+  }, i * 120);
+}
+
+let state = {
+  mode: 'start',
+  snake: [], dir: { x: 1, y: 0 }, nextDir: { x: 1, y: 0 },
+  food: null, score: 0, best: 0,
+  interval: BASE_INTERVAL, lastTick: 0,
+  particles: [], deathFlash: 0,
+};
+
+function resizeCanvas() {
+  const s = document.getElementById('game-wrapper').getBoundingClientRect().width;
+  canvas.width = s; canvas.height = s;
+}
+
+function cellSize() { return canvas.width / GRID; }
+
+function initGame() {
+  const mid = Math.floor(GRID / 2);
+  state.snake = [{ x: mid, y: mid }, { x: mid-1, y: mid }, { x: mid-2, y: mid }];
+  state.dir = { x: 1, y: 0 }; state.nextDir = { x: 1, y: 0 };
+  state.score = 0; state.interval = BASE_INTERVAL;
+  state.particles = []; state.deathFlash = 0;
+  placeFood(); updateScore(0); updateSpeedBar();
+}
+
+function placeFood() {
+  const occ = new Set(state.snake.map(s => `${s.x},${s.y}`));
+  let p;
+  do { p = { x: Math.floor(Math.random()*GRID), y: Math.floor(Math.random()*GRID) }; }
+  while (occ.has(`${p.x},${p.y}`));
+  state.food = p;
+}
+
+function tick(ts) {
+  if (state.mode !== 'playing') return;
+  if (ts - state.lastTick < state.interval) return;
+  state.lastTick = ts;
+  state.dir = { ...state.nextDir };
+  const head = { x: state.snake[0].x + state.dir.x, y: state.snake[0].y + state.dir.y };
+  if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID) { endGame(); return; }
+  if (state.snake.some(s => s.x === head.x && s.y === head.y)) { endGame(); return; }
+  state.snake.unshift(head);
+  if (head.x === state.food.x && head.y === state.food.y) {
+    state.score++; playEat(); spawnFoodParticles(head.x, head.y); placeFood();
+    updateScore(state.score);
+    const steps = Math.floor(state.score / SPEED_STEP);
+    state.interval = Math.max(MIN_INTERVAL, BASE_INTERVAL - steps * SPEED_DELTA);
+    updateSpeedBar();
+  } else { state.snake.pop(); }
+}
+
+function endGame() {
+  state.mode = 'gameover'; state.deathFlash = 1; playDeath();
+  if (state.score > state.best) { state.best = state.score; bestEl.textContent = state.best; }
+  finalScoreEl.textContent = `SCORE : ${state.score}`;
+  newRecordEl.style.display = (state.score > 0 && state.score === state.best) ? 'block' : 'none';
+  setTimeout(() => gameoverOverlay.classList.remove('hidden'), 400);
+}
+
+function updateScore(val) {
+  scoreEl.textContent = val;
+  scoreEl.classList.add('bump');
+  setTimeout(() => scoreEl.classList.remove('bump'), 120);
+}
+
+function updateSpeedBar() {
+  const maxSteps = (BASE_INTERVAL - MIN_INTERVAL) / SPEED_DELTA;
+  const curr = Math.floor(state.score / SPEED_STEP);
+  speedFill.style.width = Math.min(100, 5 + (curr / maxSteps) * 95) + '%';
+}
+
+function spawnFoodParticles(gx, gy) {
+  const cs = cellSize();
+  const cx = gx*cs + cs/2, cy = gy*cs + cs/2;
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI*2*i)/12 + Math.random()*0.3;
+    const spd = 2 + Math.random()*3;
+    state.particles.push({ x:cx, y:cy, vx:Math.cos(angle)*spd, vy:Math.sin(angle)*spd, life:1, maxLife:1, color: i%2===0?'#ff3366':'#ff6699', size:3+Math.random()*3 });
+  }
+}
+
+function updateParticles(dt) {
+  state.particles = state.particles.filter(p => {
+    p.x+=p.vx*dt*60; p.y+=p.vy*dt*60; p.vy+=0.08*dt*60; p.vx*=0.97; p.life-=dt*2;
+    return p.life > 0;
+  });
+}
+
+function drawGrid() {
+  const cs = cellSize();
+  ctx.strokeStyle = 'rgba(0,255,200,0.05)'; ctx.lineWidth = 0.5;
+  for (let i = 0; i <= GRID; i++) {
+    ctx.beginPath(); ctx.moveTo(i*cs,0); ctx.lineTo(i*cs,canvas.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,i*cs); ctx.lineTo(canvas.width,i*cs); ctx.stroke();
+  }
+}
+
+function drawFood(ts) {
+  const cs = cellSize(), f = state.food;
+  if (!f) return;
+  const pulse = 0.5 + 0.5*Math.sin(ts*0.004);
+  const cx = f.x*cs+cs/2, cy = f.y*cs+cs/2;
+  const r = cs*0.32 + pulse*cs*0.06;
+  const grd = ctx.createRadialGradient(cx,cy,0,cx,cy,cs*0.8);
+  grd.addColorStop(0,`rgba(255,51,102,${0.15+pulse*0.1})`); grd.addColorStop(1,'transparent');
+  ctx.fillStyle=grd; ctx.fillRect(f.x*cs-cs*0.3,f.y*cs-cs*0.3,cs*1.6,cs*1.6);
+  ctx.save(); ctx.shadowColor='#ff3366'; ctx.shadowBlur=12+pulse*8;
+  ctx.fillStyle=`rgb(${220+pulse*35|0},51,102)`;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); ctx.restore();
+  ctx.fillStyle=`rgba(255,180,200,${0.5+pulse*0.2})`;
+  ctx.beginPath(); ctx.arc(cx-r*0.25,cy-r*0.25,r*0.3,0,Math.PI*2); ctx.fill();
+}
+
+function drawSnake() {
+  const cs = cellSize(), len = state.snake.length;
+  state.snake.forEach((seg,i) => {
+    const t = 1-i/len, isHead = i===0;
+    if (isHead) { ctx.save(); ctx.shadowColor='#00ffcc'; ctx.shadowBlur=16; }
+    const gb = Math.round(200+55*t), b = Math.round(100+100*t);
+    ctx.fillStyle=`rgba(0,${gb},${b},${0.4+t*0.6})`;
+    const pad=isHead?1:2, cr=cs*(isHead?0.35:0.25);
+    roundRect(ctx, seg.x*cs+pad, seg.y*cs+pad, cs-pad*2, cs-pad*2, cr); ctx.fill();
+    if (isHead) { ctx.restore(); drawEyes(seg,cs); }
+  });
+}
+
+function drawEyes(head,cs) {
+  const cx=head.x*cs+cs/2, cy=head.y*cs+cs/2, d=state.dir;
+  const eo=cs*0.22, ef=cs*0.12, er=cs*0.1;
+  let e1,e2;
+  if (d.x!==0) { e1={x:cx+d.x*ef,y:cy-eo}; e2={x:cx+d.x*ef,y:cy+eo}; }
+  else { e1={x:cx-eo,y:cy+d.y*ef}; e2={x:cx+eo,y:cy+d.y*ef}; }
+  ctx.fillStyle='#050508';
+  ctx.beginPath(); ctx.arc(e1.x,e1.y,er,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(e2.x,e2.y,er,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(0,255,200,0.9)';
+  ctx.beginPath(); ctx.arc(e1.x,e1.y,er*0.45,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(e2.x,e2.y,er*0.45,0,Math.PI*2); ctx.fill();
+}
+
+function roundRect(ctx,x,y,w,h,r) {
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+
+function drawParticles() {
+  state.particles.forEach(p => {
+    ctx.globalAlpha = p.life/p.maxLife;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);
+  }); ctx.globalAlpha=1;
+}
+
+function drawDeathFlash() {
+  if (state.deathFlash>0) {
+    ctx.fillStyle=`rgba(255,51,102,${state.deathFlash*0.25})`;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    state.deathFlash-=0.05;
+    if (state.deathFlash<0) state.deathFlash=0;
+  }
+}
+
+let _frames=0,_last=performance.now(),_fps=0;
+function updateDebug(ts){_frames++;if(ts-_last>=1000){_fps=(_frames*1000)/(ts-_last);_frames=0;_last=ts;}}
+function drawDebug(){
+  ctx.save();ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(canvas.width-90,canvas.height-20,88,18);
+  ctx.font='10px monospace';ctx.fillStyle=_fps<30?'#ff4444':'#00ff88';
+  ctx.fillText(`FPS: ${_fps.toFixed(0)}  ${state.interval}ms`,canvas.width-86,canvas.height-7);ctx.restore();
+}
+
+function render(ts) {
+  ctx.fillStyle='#050508'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  const vg=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.width*0.3,canvas.width/2,canvas.height/2,canvas.width*0.75);
+  vg.addColorStop(0,'transparent'); vg.addColorStop(1,'rgba(0,0,0,0.5)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,canvas.width,canvas.height);
+  drawGrid();
+  if (state.mode!=='start'){drawFood(ts);drawSnake();drawParticles();drawDeathFlash();}
+  updateDebug(ts); drawDebug();
+}
+
+let lastRender=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min((ts-lastRender)/1000,0.1); lastRender=ts;
+  tick(ts); updateParticles(dt); render(ts);
+}
+
+const DIRS={
+  ArrowUp:{x:0,y:-1},w:{x:0,y:-1},W:{x:0,y:-1},
+  ArrowDown:{x:0,y:1},s:{x:0,y:1},S:{x:0,y:1},
+  ArrowLeft:{x:-1,y:0},a:{x:-1,y:0},A:{x:-1,y:0},
+  ArrowRight:{x:1,y:0},d:{x:1,y:0},D:{x:1,y:0},
+  UP:{x:0,y:-1},DOWN:{x:0,y:1},LEFT:{x:-1,y:0},RIGHT:{x:1,y:0},
+};
+
+document.addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
+  const d=DIRS[e.key];
+  if(d&&state.mode==='playing'){if(d.x!==-state.dir.x||d.y!==-state.dir.y)state.nextDir=d;return;}
+  if(e.key==='p'||e.key==='P'){if(state.mode==='playing')state.mode='paused';else if(state.mode==='paused')state.mode='playing';}
+});
+
+document.querySelectorAll('.dpad-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const d=DIRS[btn.dataset.dir];
+    if(d&&state.mode==='playing'&&(d.x!==-state.dir.x||d.y!==-state.dir.y))state.nextDir=d;
+  });
+});
+
+document.getElementById('start-btn').addEventListener('click',()=>{
+  initAudio(); initGame(); state.mode='playing'; startOverlay.classList.add('hidden');
+});
+
+document.getElementById('restart-btn').addEventListener('click',()=>{
+  initAudio(); initGame(); state.mode='playing'; gameoverOverlay.classList.add('hidden');
+});
+
+window.render_game_to_text=()=>JSON.stringify({mode:state.mode,score:state.score,best:state.best,snakeLength:state.snake.length,head:state.snake[0],food:state.food,dir:state.dir,interval:state.interval});
+window.advanceTime=(ms)=>{const steps=Math.max(1,Math.round(ms/state.interval));for(let i=0;i<steps;i++){state.lastTick=0;tick(state.interval*i);}render(0);};
+
+window.addEventListener('resize',()=>{resizeCanvas();render(performance.now());});
+resizeCanvas(); bestEl.textContent=state.best;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
